@@ -1,0 +1,131 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Public profile information for a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "role": { "type": "string", "enum": ["user", "admin"] }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "PrivateUserInfo": {
+      "title": "Private User Info",
+      "description": "Sensitive PII shielded from public view.",
+      "type": "object",
+      "properties": {
+        "phoneNumber": { "type": "string" },
+        "homeAddress": { "type": "string" }
+      }
+    },
+    "Intake": {
+      "title": "Case Intake",
+      "description": "Details about a user's termination case.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "workEmail": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "contactMethod": { "type": "string", "enum": ["app", "email"] },
+        "companyName": { "type": "string" },
+        "employmentStatus": { "type": "string" },
+        "jobTitle": { "type": "string" },
+        "department": { "type": "string" },
+        "salary": { "type": "string" },
+        "tenure": { "type": "string" },
+        "location": { "type": "string" },
+        "noticeDate": { "type": "string" },
+        "noticePeriod": { "type": "string" },
+        "terminationReasonSelect": { "type": "string" },
+        "terminationReasonLiteral": { "type": "string" },
+        "meetingDescription": { "type": "string" },
+        "severanceStatus": { "type": "string" },
+        "protectedCategories": { "type": "array", "items": { "type": "string" } },
+        "realReasonNarrative": { "type": "string" },
+        "description": { "type": "string" },
+        "performanceRating": { "type": "string" },
+        "formalDiscipline": { "type": "string" },
+        "filedEEOC": { "type": "boolean" },
+        "retainedAttorney": { "type": "boolean" },
+        "desiredOutcomes": { "type": "array", "items": { "type": "string" } },
+        "analysis": {
+          "type": "object",
+          "properties": {
+            "estimatedRecovery": { "type": "string" },
+            "immediateActions": { "type": "array", "items": { "type": "string" } },
+            "legalInsights": { "type": "string" },
+            "emotionalStabilizationTip": { "type": "string" }
+          },
+          "required": ["estimatedRecovery", "immediateActions", "legalInsights", "emotionalStabilizationTip"]
+        },
+        "status": { "type": "string", "enum": ["pending", "review", "resolved"] },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "workEmail", "companyName", "status", "submittedAt", "updatedAt"]
+    },
+    "Attorney": {
+      "title": "Attorney Profile",
+      "description": "Legal professional directory listing.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "image": { "type": "string" },
+        "bio": { "type": "string" },
+        "successRate": { "type": "string" },
+        "location": { "type": "string" },
+        "specialty": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "contactEmail": { "type": "string", "format": "email" }
+      },
+      "required": ["name", "role", "image", "location", "specialty"]
+    },
+    "Document": {
+      "title": "Legal Document Metadata",
+      "description": "Metadata for files uploaded by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fileName": { "type": "string" },
+        "fileUrl": { "type": "string" },
+        "fileType": { "type": "string" },
+        "uploadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fileName", "fileUrl", "uploadedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Public user profiles."
+    },
+    "/users/{userId}/private/info": {
+      "schema": "PrivateUserInfo",
+      "description": "Private PII subcollection."
+    },
+    "/intakes/{intakeId}": {
+      "schema": "Intake",
+      "description": "Case intake submissions."
+    },
+    "/attorneys/{attorneyId}": {
+      "schema": "Attorney",
+      "description": "Attorney directory."
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": "Document",
+      "description": "User uploaded document metadata."
+    },
+    "/admins/{userId}": {
+      "schema": { "type": "object", "properties": {} },
+      "description": "RBAC mapping for administrators."
+    }
+  }
+}

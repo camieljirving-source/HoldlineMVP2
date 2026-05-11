@@ -1,0 +1,145 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ---------------------------------------------------------
+    // HETEROGENEOUS HELPERS (THE PRIMITIVES)
+    // ---------------------------------------------------------
+    
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidId(id) {
+       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // ---------------------------------------------------------
+    // VALIDATION BLUEPRINTS
+    // ---------------------------------------------------------
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt']) 
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && (data.get('role', 'user') == 'user'); // Users cannot self-promote to admin
+    }
+
+    function isValidIntake(data) {
+      return data.keys().hasAll(['userId', 'fullName', 'workEmail', 'status', 'submittedAt', 'updatedAt', 'analysis'])
+        && data.userId == request.auth.uid
+        && data.fullName is string && data.fullName.size() <= 200
+        && data.workEmail is string && data.workEmail.size() <= 200
+        && data.status in ['pending', 'review', 'resolved']
+        && (data.submittedAt == request.time || data.submittedAt is timestamp)
+        && data.updatedAt == request.time
+        && data.analysis is map
+        && data.analysis.estimatedRecovery is string
+        && data.analysis.immediateActions is list
+        && data.analysis.legalInsights is string
+        && data.analysis.emotionalStabilizationTip is string
+        && (data.get('phone', '') is string)
+        && (data.get('jobTitle', '') is string)
+        && (data.get('department', '') is string)
+        && (data.get('salary', '') is string)
+        && (data.get('tenure', '') is string)
+        && (data.get('location', '') is string)
+        && (data.get('description', '') is string)
+        && (data.get('employmentStatus', '') is string)
+        && (data.get('noticePeriod', '') is string)
+        && (data.get('terminationReasonSelect', '') is string)
+        && (data.get('terminationReasonLiteral', '') is string)
+        && (data.get('meetingDescription', '') is string)
+        && (data.get('severanceStatus', '') is string)
+        && (data.protectedCategories is list)
+        && (data.get('realReasonNarrative', '') is string)
+        && (data.get('performanceRating', '') is string)
+        && (data.get('formalDiscipline', '') is string)
+        && (data.filedEEOC is bool)
+        && (data.retainedAttorney is bool)
+        && (data.desiredOutcomes is list);
+    }
+
+    function isValidAttorney(data) {
+       return data.keys().hasAll(['name', 'role', 'image', 'location', 'specialty'])
+         && data.name is string && data.name.size() <= 100
+         && data.role is string && data.role.size() <= 100
+         && data.image is string && data.image.size() <= 500
+         && data.location is string && data.location.size() <= 100
+         && data.specialty is string && data.specialty.size() <= 100;
+    }
+
+    // ---------------------------------------------------------
+    // SAFETY NET
+    // ---------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // COLLECTIONS
+    // ---------------------------------------------------------
+
+    // Admins mapping
+    match /admins/{userId} {
+      allow read: if isAdmin();
+      allow write: if false; // Only manageable via console
+    }
+
+    // User profiles
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) 
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      
+      // Private PII
+      match /private/info {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Documentation metadata
+      match /documents/{docId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && incoming().userId == userId;
+        allow update, delete: if isOwner(userId);
+      }
+    }
+
+    // Case Intakes
+    match /intakes/{intakeId} {
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidIntake(incoming());
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'description', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+    }
+
+    // Attorney Directory
+    match /attorneys/{attorneyId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin() && isValidAttorney(incoming());
+    }
+  }
+}
